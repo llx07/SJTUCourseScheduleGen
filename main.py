@@ -89,6 +89,29 @@ def create_event(name, location, teacher, weekday, week_info, slot_range, start_
     ]
     return "\n".join(event)
 
+def create_week_indicator_events(start_monday, week_count):
+    """
+    生成周数指示器全天事件。
+    每个事件从对应周周一开始，到下一周周一结束，覆盖连续 7 天。
+    """
+    events = []
+    for week_num in range(1, week_count + 1):
+        week_start = start_monday + timedelta(weeks=week_num - 1)
+        week_end = week_start + timedelta(days=7)
+        uid = f"week-{week_num}@course-calendar"
+
+        event = [
+            "BEGIN:VEVENT",
+            f"SUMMARY:第 {week_num} 周",
+            f"DTSTART;VALUE=DATE:{week_start.strftime('%Y%m%d')}",
+            f"DTEND;VALUE=DATE:{week_end.strftime('%Y%m%d')}",
+            f"DTSTAMP:{datetime.now().strftime('%Y%m%dT%H%M%SZ')}",
+            f"UID:{uid}",
+            "END:VEVENT"
+        ]
+        events.append("\n".join(event))
+    return events
+
 def generate_ics(raw_text, start_monday_str):
     start_monday = datetime.strptime(start_monday_str, "%Y-%m-%d")
     lines = [l.strip() for l in raw_text.strip().split('\n') if l.strip()]
@@ -138,6 +161,10 @@ def generate_ics(raw_text, start_monday_str):
         "METHOD:PUBLISH"
     ]
     return "\n".join(header + all_events + ["END:VCALENDAR"])
+
+def ask_yes_no(prompt):
+    answer = input(prompt).strip().lower()
+    return answer in ("y", "yes", "是", "添加")
 
 # ================= 执行 =================
 raw_input_data = """
@@ -224,6 +251,13 @@ raw_input_data = """
 # """
 
 ics_content = generate_ics(raw_input_data, START_DATE_STR)
+
+if ask_yes_no("是否添加周数指示器？(y/N)："):
+    week_count = int(input("需要生成多少周的周数指示器？：").strip())
+    start_monday = datetime.strptime(START_DATE_STR, "%Y-%m-%d")
+    week_events = create_week_indicator_events(start_monday, week_count)
+    ics_content = ics_content.replace("END:VCALENDAR", "\n".join(week_events + ["END:VCALENDAR"]))
+
 with open("curriculum.ics", "w", encoding="utf-8") as f:
     f.write(ics_content)
 
